@@ -141,6 +141,14 @@ jobs:
           composer install --prefer-dist
           npm ci
 
+      # The runtime MO, PHP and JS JSON translations are generated, not
+      # committed, and some tests load them (ci.yml builds them as well).
+      - name: Build runtime translations
+        run: |
+          composer make-mo
+          composer make-php
+          composer make-json
+
       - name: Start wp-env with coverage
         run: npx wp-env start --xdebug=coverage
 
