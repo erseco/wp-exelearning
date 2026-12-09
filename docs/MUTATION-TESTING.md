@@ -48,7 +48,8 @@ these directories on purpose.
 ## CI
 
 `.github/workflows/mutation.yml` starts wp-env with Xdebug, like the coverage
-job in `ci.yml`:
+job in `ci.yml`, and builds the runtime translations (MO, PHP and JS JSON)
+first, because some tests load them and they are not committed.
 
 A first, light job reads the diff before anything is installed:
 
@@ -112,9 +113,9 @@ assertions:
   them. `tests/bootstrap.php` therefore gives the tests an uploads directory
   of their own (through the `upload_dir` filter), emptied when each PHPUnit
   process starts: whatever one mutant leaves behind never reaches the next
-  one, and the test site's own uploads are never touched. The tests also run
-  from a subdirectory of it, so a mutant that turns a path into a relative one
-  writes there and not into the plugin tree.
+  one, and the test site's own uploads are never touched. In mutation runs
+  the tests also run from a subdirectory of it, so a mutant that turns a path
+  into a relative one writes there and not into the plugin tree.
 - Infection's initial run shuffles the tests. A test that passes only after
   another one (because that one created a directory, or left a script
   enqueued) fails there: give each test its own setup.
