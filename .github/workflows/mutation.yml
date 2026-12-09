@@ -158,11 +158,12 @@ jobs:
         if: env.SMOKE == 'true'
         run: |
           make test-mutation ARGS="--no-progress --noop $SMOKE_PATH"
-          # Timeouts count as escaped, never as detected, so only kills and
-          # errors would be false detections.
-          jq -e '.stats | .totalMutantsCount > 0 and .killedCount == 0 and .errorCount == 0' \
+          # Every --noop mutant must run and escape: none detected, uncovered or
+          # skipped. Timeouts are allowed: they count as escaped and depend on
+          # the runner.
+          jq -e '.stats | .escapedCount > 0 and .escapedCount + .timeOutCount == .totalMutantsCount' \
             artifacts/mutation/summary.json \
-            || { echo "::error::--noop mutants were detected: something other than assertions fails the tests."; exit 1; }
+            || { echo "::error::Not every --noop mutant ran and escaped: something other than assertions decides the result."; exit 1; }
           make test-mutation ARGS="--no-progress $SMOKE_PATH"
           jq -e '.stats.killedCount > 0' artifacts/mutation/summary.json \
             || { echo "::error::The smoke run killed no mutant."; exit 1; }
@@ -173,7 +174,6 @@ jobs:
         # PATHS is word-split on purpose: one argument per path.
         run: |
           set -o pipefail
-          rm -rf artifacts/mutation
           make test-mutation ARGS="--no-progress --logger-github=true ${PATHS}" | tee "$RUNNER_TEMP/infection.out"
           # With a path filter that no test executes, Infection exits 0 without
           # a report: say so, and fail on any other missing report.

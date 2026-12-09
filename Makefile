@@ -306,7 +306,8 @@ MIN_COVERAGE ?= 94
 # container has no git, so pass changed files as paths, not --git-diff-*.
 # The PHPUnit call first installs the test database once; Infection's own runs
 # then skip WordPress's per-process reinstall (WP_TESTS_SKIP_INSTALL), which
-# would otherwise cost more than most mutants' tests.
+# would otherwise cost more than most mutants' tests. Older reports are removed
+# first: a run that mutates nothing writes none.
 INFECTION_VERSION := 0.35.15
 INFECTION_SHA256 := 3332e52a23bacbd8dccb1311d148d7ff588e41dd59ca1a53d0a251e22812ee18
 INFECTION_PHAR := vendor/infection-$(INFECTION_VERSION).phar
@@ -314,6 +315,7 @@ INFECTION_PHAR := vendor/infection-$(INFECTION_VERSION).phar
 test-mutation: start-if-not-running
 	@[ -f $(INFECTION_PHAR) ] || curl -fsSL -o $(INFECTION_PHAR) https://github.com/infection/infection/releases/download/$(INFECTION_VERSION)/infection.phar
 	@echo "$(INFECTION_SHA256)  $(INFECTION_PHAR)" | shasum -a 256 -c - >/dev/null || { rm -f $(INFECTION_PHAR); echo "Infection PHAR checksum mismatch; removed it, run again to download it." >&2; exit 1; }
+	@rm -rf artifacts/mutation
 	npx wp-env run tests-cli --env-cwd=wp-content/plugins/exelearning ./vendor/bin/phpunit --list-tests >/dev/null
 	npx wp-env run tests-cli --env-cwd=wp-content/plugins/exelearning env WP_TESTS_SKIP_INSTALL=1 EXELEARNING_MUTATION_RUN=1 php -d memory_limit=1G $(INFECTION_PHAR) --no-interaction --only-covering-test-cases $(ARGS)
 
