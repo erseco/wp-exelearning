@@ -584,7 +584,7 @@ class RestApiTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Test get_elp_data without preview.
+	 * Test get_elp_data for an extracted package without a preview: no preview URL.
 	 */
 	public function test_get_elp_data_without_preview() {
 		$user_id = $this->factory->user->create( array( 'role' => 'administrator' ) );
@@ -606,6 +606,7 @@ class RestApiTest extends WP_UnitTestCase {
 		$zip->close();
 
 		update_attached_file( $attachment_id, $file_path );
+		update_post_meta( $attachment_id, '_exelearning_extracted', str_repeat( 'c', 40 ) );
 		update_post_meta( $attachment_id, '_exelearning_has_preview', '0' );
 
 		$request = new WP_REST_Request( 'GET', '/exelearning/v1/elp-data/' . $attachment_id );
