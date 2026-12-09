@@ -62,10 +62,17 @@ A first, light job reads the diff before anything is installed:
 - **Smoke check.** When a pull request changes the tooling (`infection.json5`,
   `phpunit.xml.dist`, `tests/bootstrap.php`, the mutation target of the
   `Makefile` or the workflow), and on every scheduled or manual run, a
-  `--noop` run over `includes/class-filesystem.php` must detect no mutant and
-  a real run of the same file must kill some.
+  `--noop` run over `includes/class-filesystem.php` must run every mutant and
+  detect none (timeouts allowed, as they depend on the runner), and a real run
+  of the same file must kill some.
 - **Every Monday**, and on **manual dispatch**, it mutates the whole scope, or
   the space-separated paths given to the dispatch.
+- **Pull requests that only change tests** do not trigger the workflow. To see
+  whether they kill the mutants they target, run it on their branch with the
+  source files those tests cover, from the Actions tab or with
+  `gh workflow run mutation.yml --ref <branch> -f paths="includes/class-content-proxy.php"`.
+  This needs the branch in this repository; for a fork, run
+  `make test-mutation` locally on the same paths.
 
 Escaped mutants are annotated on the changed lines. The job summary shows the
 metrics, and the reports are uploaded as the `infection-report` artifact. No
