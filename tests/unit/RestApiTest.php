@@ -2139,4 +2139,46 @@ class RestApiTest extends WP_UnitTestCase {
 			unlink( $file_path );
 		}
 	}
+
+	/**
+	 * The write routes enforce their permission checks when WordPress serves
+	 * them, not only when the check is called directly: a logged-in user
+	 * without the capability gets a 403 from the REST server, so a route that
+	 * lost its permission_callback wiring cannot go unnoticed.
+	 */
+	public function test_protected_routes_reject_users_without_the_capability_through_the_server() {
+		$owner         = $this->factory->user->create( array( 'role' => 'administrator' ) );
+		$attachment_id = $this->factory->attachment->create( array( 'post_author' => $owner ) );
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'subscriber' ) ) );
+
+		$routes = array(
+			array( 'POST', '/exelearning/v1/save/' . $attachment_id ),
+			array( 'GET', '/exelearning/v1/elp-data/' . $attachment_id ),
+			array( 'POST', '/exelearning/v1/reprocess/' . $attachment_id ),
+			array( 'POST', '/exelearning/v1/create' ),
+		);
+		foreach ( $routes as $route ) {
+			$response = rest_get_server()->dispatch( new WP_REST_Request( $route[0], $route[1] ) );
+
+			$this->assertSame( 403, $response->get_status(), $route[0] . ' ' . $route[1] );
+			$this->assertSame( 'rest_forbidden', $response->as_error()->get_error_code(), $route[0] . ' ' . $route[1] );
+		}
+	}
+
+	/**
+	 * An authorised request without a file reaches the route's own handler
+	 * through the REST server and gets a 400 with the no_file code.
+	 */
+	public function test_upload_routes_without_a_file_answer_400_through_the_server() {
+		$user_id       = $this->factory->user->create( array( 'role' => 'administrator' ) );
+		$attachment_id = $this->factory->attachment->create( array( 'post_author' => $user_id ) );
+		wp_set_current_user( $user_id );
+
+		foreach ( array( '/exelearning/v1/save/' . $attachment_id, '/exelearning/v1/create' ) as $route ) {
+			$response = rest_get_server()->dispatch( new WP_REST_Request( 'POST', $route ) );
+
+			$this->assertSame( 400, $response->get_status(), $route );
+			$this->assertSame( 'no_file', $response->as_error()->get_error_code(), $route );
+		}
+	}
 }

@@ -1,0 +1,142 @@
+---
+name: Mutation testing
+
+# Infection mutation testing (docs/MUTATION-TESTING.md). Report-only: no
+# minimum MSI gates anything until a baseline has been agreed.
+#  - Pull requests mutate the PHP source files they change.
+#  - The weekly schedule, and a manual run without paths, mutate the whole
+#    configured scope.
+#  - A manual run with paths mutates only those paths.
+on:
+  pull_request:
+    paths:
+      - 'admin/**.php'
+      - 'includes/**.php'
+      - 'public/**.php'
+      - 'infection.json5'
+      - '.github/workflows/mutation.yml'
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+    inputs:
+      paths:
+        description: 'Space-separated source paths to mutate (empty = whole configured scope)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+# Grouped by event, and only pull request runs cancel each other: a manual
+# dispatch must not cancel the weekly baseline, or the reverse.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  COMPOSER_NO_INTERACTION: 1
+  COMPOSER_PROCESS_TIMEOUT: 0
+  COMPOSER_NO_AUDIT: 1
+
+jobs:
+  infection:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Full history so pull requests can diff against their base branch.
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Same toolchain as ci.yml. Infection runs inside wp-env (PHP 8.3 with
+      # Xdebug), so the host PHP only installs the Composer dependencies.
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, intl, curl, dom, json, pdo, mysql, xml, zip
+          tools: composer:v2
+          coverage: none
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: |
+          composer install --prefer-dist
+          npm ci
+
+      - name: Select source paths
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          PATHS: ${{ inputs.paths }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            # wp-env's tests-cli container has no git, so Infection's own
+            # --git-diff-* options cannot run there: diff on the runner and
+            # pass the changed files instead.
+            PATHS=$(git diff --name-only --diff-filter=AM "origin/${BASE_REF}...HEAD" -- \
+              'admin/*.php' 'includes/*.php' 'public/*.php')
+          fi
+          # make expands the paths into a shell command: keep only plain ones.
+          PATHS=$(printf '%s' "$PATHS" | tr ' ' '\n' | grep -E '^[A-Za-z0-9_./-]+$' | tr '\n' ' ' || true)
+          if [ "$EVENT" = "pull_request" ] && [ -z "$PATHS" ]; then
+            echo "No PHP source changed; nothing to mutate."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "paths=${PATHS}" >> "$GITHUB_OUTPUT"
+
+      - name: Start wp-env with coverage
+        if: steps.scope.outputs.skip != 'true'
+        run: npx wp-env start --xdebug=coverage
+
+      - name: Run Infection
+        if: steps.scope.outputs.skip != 'true'
+        env:
+          PATHS: ${{ steps.scope.outputs.paths }}
+        run: make test-mutation ARGS="--no-progress --logger-github=true ${PATHS}"
+
+      - name: Job summary
+        if: ${{ !cancelled() && steps.scope.outputs.skip != 'true' }}
+        run: |
+          f=artifacts/mutation/summary.json
+          {
+            echo "## Mutation testing"
+            echo
+            if [ -f "$f" ]; then
+              jq -r '.stats | [
+                "| Metric | Value |",
+                "| --- | --- |",
+                "| Mutants | \(.totalMutantsCount) |",
+                "| Killed | \(.killedCount) |",
+                "| Escaped | \(.escapedCount) |",
+                "| Not covered | \(.notCoveredCount) |",
+                "| Timed out (counted as escaped) | \(.timeOutCount) |",
+                "| Errors | \(.errorCount) |",
+                "| MSI | \(.msi)% |",
+                "| Covered-code MSI | \(.coveredCodeMsi)% |",
+                "| Mutation code coverage | \(.mutationCodeCoverage)% |"
+              ] | .[]' "$f"
+            else
+              echo "No summary was produced; see the Run Infection step."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload report
+        if: ${{ !cancelled() && steps.scope.outputs.skip != 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: infection-report
+          path: |
+            artifacts/mutation/*.html
+            artifacts/mutation/*.json
+            artifacts/mutation/*.log
+            artifacts/mutation/*.md
+          if-no-files-found: warn
+          retention-days: 30

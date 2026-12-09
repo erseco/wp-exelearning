@@ -101,6 +101,8 @@ formatting needs correction. Do not replace the repository ruleset with a bare
 
 - PHP: `make lint`, `make test` (`FILTER=Name` narrows it), `make phpmd`; do not
   raise `phpmd.xml` budgets.
+- Test quality: `make test-mutation ARGS=<file>` (Infection, report-only; see
+  [mutation testing](docs/MUTATION-TESTING.md)).
 - Browser JS/block behavior: `npm run test:js`; affected UI flows: `make test-e2e`.
 - Translations: `make translations` (`composer make-translations`, vendored WP-CLI;
   never the wp-env container's `wp`), then `make check-untranslated`; commit the

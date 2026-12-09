@@ -298,6 +298,32 @@ test-verbose: start-if-not-running
 #   is_uploaded_file() gate
 MIN_COVERAGE ?= 94
 
+# Mutation testing with Infection (docs/MUTATION-TESTING.md). The pinned PHAR
+# keeps Infection out of composer.json: it needs PHP 8.3, while the plugin's
+# dev dependencies must still install on PHP 8.0. Like test-coverage, it needs
+# wp-env started with --xdebug=coverage. One thread: the tests share a single
+# database. ARGS takes source paths and Infection options, for example
+# ARGS="includes/class-content-proxy.php includes/class-reprocessor.php". The
+# container has no git, so --git-diff-* options cannot work here; CI lists the
+# changed files on the host and passes them as paths.
+INFECTION_VERSION := 0.35.15
+INFECTION_SHA256 := 3332e52a23bacbd8dccb1311d148d7ff588e41dd59ca1a53d0a251e22812ee18
+INFECTION_PHAR := vendor/infection-$(INFECTION_VERSION).phar
+
+$(INFECTION_PHAR):
+	@mkdir -p vendor
+	curl -fsSL -o $@.tmp https://github.com/infection/infection/releases/download/$(INFECTION_VERSION)/infection.phar
+	echo "$(INFECTION_SHA256)  $@.tmp" | shasum -a 256 -c -
+	mv $@.tmp $@
+
+# Mutants leave files in, or delete parts of, the test site's uploads, which
+# outlive the run and fail later tests: empty them before and after, keeping
+# Infection's exit status.
+test-mutation: start-if-not-running $(INFECTION_PHAR)
+	npx wp-env run tests-cli sh -c 'rm -rf wp-content/uploads/*'
+	npx wp-env run tests-cli --env-cwd=wp-content/plugins/exelearning env XDEBUG_MODE=coverage php -d memory_limit=1G $(INFECTION_PHAR) --no-interaction --only-covering-test-cases $(ARGS); \
+	status=$$?; npx wp-env run tests-cli sh -c 'rm -rf wp-content/uploads/*'; exit $$status
+
 # Run tests with code coverage report.
 # IMPORTANT: Requires wp-env started with Xdebug enabled:
 #   npx wp-env start --xdebug=coverage
@@ -650,6 +676,7 @@ help:
 	@echo "                         make test FILE=tests/MyTest.php"
 	@echo "                         make test FILE=tests/MyTest.php FILTER=test_my_feature"
 	@echo "  test-coverage      - Run PHPUnit with coverage (requires: npx wp-env start --xdebug=coverage)"
+	@echo "  test-mutation      - Run Infection mutation testing (same requirement). ARGS=<paths or options>"
 	@echo ""
 	@echo "  test-e2e           - Run E2E tests (non-interactive)"
 	@echo "  test-e2e-visual    - Run E2E tests with visual test UI"
