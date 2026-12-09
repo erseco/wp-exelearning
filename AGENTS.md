@@ -143,6 +143,7 @@ for placeholders. JS strings/nonces/URLs use the existing localization pipeline.
 Load only the skill relevant to the task. Local contracts override generic examples.
 - [blueprint](.agents/skills/blueprint/SKILL.md): WordPress Playground blueprint JSON.
 - [github-actions-hardening](.agents/skills/github-actions-hardening/SKILL.md): Author/review GitHub Actions workflows.
+- [mutation-testing](.agents/skills/mutation-testing/SKILL.md): Infection runs, local or manual CI, and escaped mutants.
 - [playwright-cli](.agents/skills/playwright-cli/SKILL.md): Terminal browser exploration; keep the existing test runner.
 - [security-audit](.agents/skills/security-audit/SKILL.md): Requested vulnerability audits.
 - [wp-block-development](.agents/skills/wp-block-development/SKILL.md): Existing Gutenberg block metadata and rendering.
