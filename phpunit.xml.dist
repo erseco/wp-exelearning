@@ -3,7 +3,6 @@
   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
   bootstrap="tests/bootstrap.php"
   backupGlobals="false"
-  cacheResultFile=".phpunit.result.cache"
   colors="true"
   xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/9.6/phpunit.xsd">
   <coverage>

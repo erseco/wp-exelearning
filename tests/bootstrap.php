@@ -66,11 +66,14 @@ function _exelearning_delete_test_uploads( $dir ) {
 _exelearning_delete_test_uploads( $_exelearning_uploads );
 mkdir( $_exelearning_uploads, 0777, true );
 register_shutdown_function( '_exelearning_delete_test_uploads', $_exelearning_uploads );
-// Relative paths resolve inside it too, but not in the uploads base itself: a
-// mutant that drops the base from a path writes there instead of the plugin
-// tree, and still misses the file its test expects.
-mkdir( $_exelearning_uploads . '/cwd' );
-chdir( $_exelearning_uploads . '/cwd' );
+// In mutation runs (make test-mutation), relative paths resolve inside it too,
+// but not in the uploads base itself: a mutant that drops the base from a path
+// writes there instead of the plugin tree, and still misses the file its test
+// expects. Only then: other runs pass PHPUnit relative report paths.
+if ( getenv( 'EXELEARNING_MUTATION_RUN' ) ) {
+	mkdir( $_exelearning_uploads . '/cwd' );
+	chdir( $_exelearning_uploads . '/cwd' );
+}
 tests_add_filter(
 	'upload_dir',
 	static function ( $dirs ) use ( $_exelearning_uploads ) {

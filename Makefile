@@ -315,7 +315,7 @@ test-mutation: start-if-not-running
 	@[ -f $(INFECTION_PHAR) ] || curl -fsSL -o $(INFECTION_PHAR) https://github.com/infection/infection/releases/download/$(INFECTION_VERSION)/infection.phar
 	@echo "$(INFECTION_SHA256)  $(INFECTION_PHAR)" | shasum -a 256 -c - >/dev/null || { rm -f $(INFECTION_PHAR); echo "Infection PHAR checksum mismatch; removed it, run again to download it." >&2; exit 1; }
 	npx wp-env run tests-cli --env-cwd=wp-content/plugins/exelearning ./vendor/bin/phpunit --list-tests >/dev/null
-	npx wp-env run tests-cli --env-cwd=wp-content/plugins/exelearning env WP_TESTS_SKIP_INSTALL=1 php -d memory_limit=1G $(INFECTION_PHAR) --no-interaction --only-covering-test-cases $(ARGS)
+	npx wp-env run tests-cli --env-cwd=wp-content/plugins/exelearning env WP_TESTS_SKIP_INSTALL=1 EXELEARNING_MUTATION_RUN=1 php -d memory_limit=1G $(INFECTION_PHAR) --no-interaction --only-covering-test-cases $(ARGS)
 
 # Run tests with code coverage report.
 # IMPORTANT: Requires wp-env started with Xdebug enabled:
