@@ -8,8 +8,9 @@ name: Mutation testing
 #    the mutation tooling, a smoke check runs too: a --noop run that must kill
 #    no mutant (the harness judges by assertions only) and a real run of a
 #    small file that must kill some.
-#  - Every Monday, and on manual dispatch: the smoke check, then the whole
-#    configured scope or the paths given to the dispatch.
+#  - On manual dispatch: the smoke check, then the whole configured scope or
+#    the paths given to the dispatch. There is no schedule: the code only
+#    changes through pull requests, which are already mutated.
 on:
   pull_request:
     paths:
@@ -21,8 +22,6 @@ on:
       - 'tests/bootstrap.php'
       - 'Makefile'
       - '.github/workflows/mutation.yml'
-  schedule:
-    - cron: '0 3 * * 1'
   workflow_dispatch:
     inputs:
       paths:
@@ -34,7 +33,8 @@ permissions:
   contents: read
 
 # Grouped by event, and only pull request runs cancel each other: a manual
-# dispatch must not cancel the weekly run, or the reverse.
+# dispatch must not cancel a pull request run on the same branch, or the
+# reverse.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

@@ -61,12 +61,14 @@ A first, light job reads the diff before anything is installed:
   tooling skips the job.
 - **Smoke check.** When a pull request changes the tooling (`infection.json5`,
   `phpunit.xml.dist`, `tests/bootstrap.php`, the mutation target of the
-  `Makefile` or the workflow), and on every scheduled or manual run, a
-  `--noop` run over `includes/class-filesystem.php` must run every mutant and
-  detect none (timeouts allowed, as they depend on the runner), and a real run
-  of the same file must kill some.
-- **Every Monday**, and on **manual dispatch**, it mutates the whole scope, or
-  the space-separated paths given to the dispatch.
+  `Makefile` or the workflow), and on every manual run, a `--noop` run over
+  `includes/class-filesystem.php` must run every mutant and detect none
+  (timeouts allowed, as they depend on the runner), and a real run of the same
+  file must kill some.
+- **Manual dispatch** mutates the whole scope, or the space-separated paths
+  given to it. There is no scheduled run: code only reaches `main` through
+  pull requests, which are already mutated, so a full run is worth its cost
+  only to take a new baseline.
 - **Pull requests that only change tests** do not trigger the workflow. To see
   whether they kill the mutants they target, run it on their branch with the
   source files those tests cover, from the Actions tab or with
@@ -168,5 +170,5 @@ fewer than ten elsewhere.
 
 To raise the score: review the escaped mutants of the files a pull request
 touches (CI annotates them), start with the security controls, and introduce
-`minCoveredMsi` only once a few scheduled runs give a stable figure, slightly
+`minCoveredMsi` only once a few full manual runs give a stable figure, slightly
 below it so that it catches regressions.
