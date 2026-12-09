@@ -298,31 +298,24 @@ test-verbose: start-if-not-running
 #   is_uploaded_file() gate
 MIN_COVERAGE ?= 94
 
-# Mutation testing with Infection (docs/MUTATION-TESTING.md). The pinned PHAR
-# keeps Infection out of composer.json: it needs PHP 8.3, while the plugin's
-# dev dependencies must still install on PHP 8.0. Like test-coverage, it needs
-# wp-env started with --xdebug=coverage. One thread: the tests share a single
-# database. ARGS takes source paths and Infection options, for example
-# ARGS="includes/class-content-proxy.php includes/class-reprocessor.php". The
-# container has no git, so --git-diff-* options cannot work here; CI lists the
-# changed files on the host and passes them as paths.
+# Mutation testing with Infection (docs/MUTATION-TESTING.md). Needs wp-env
+# started with --xdebug=coverage, like test-coverage. The pinned PHAR keeps
+# Infection (PHP 8.3+) out of composer.json, whose dev dependencies must still
+# install on PHP 8.0; its checksum is verified on every run. ARGS takes source
+# paths and Infection options, e.g. ARGS=includes/class-content-proxy.php; the
+# container has no git, so pass changed files as paths, not --git-diff-*.
+# The PHPUnit call first installs the test database once; Infection's own runs
+# then skip WordPress's per-process reinstall (WP_TESTS_SKIP_INSTALL), which
+# would otherwise cost more than most mutants' tests.
 INFECTION_VERSION := 0.35.15
 INFECTION_SHA256 := 3332e52a23bacbd8dccb1311d148d7ff588e41dd59ca1a53d0a251e22812ee18
 INFECTION_PHAR := vendor/infection-$(INFECTION_VERSION).phar
 
-$(INFECTION_PHAR):
-	@mkdir -p vendor
-	curl -fsSL -o $@.tmp https://github.com/infection/infection/releases/download/$(INFECTION_VERSION)/infection.phar
-	echo "$(INFECTION_SHA256)  $@.tmp" | shasum -a 256 -c -
-	mv $@.tmp $@
-
-# Mutants leave files in, or delete parts of, the test site's uploads, which
-# outlive the run and fail later tests: empty them before and after, keeping
-# Infection's exit status.
-test-mutation: start-if-not-running $(INFECTION_PHAR)
-	npx wp-env run tests-cli sh -c 'rm -rf wp-content/uploads/*'
-	npx wp-env run tests-cli --env-cwd=wp-content/plugins/exelearning env XDEBUG_MODE=coverage php -d memory_limit=1G $(INFECTION_PHAR) --no-interaction --only-covering-test-cases $(ARGS); \
-	status=$$?; npx wp-env run tests-cli sh -c 'rm -rf wp-content/uploads/*'; exit $$status
+test-mutation: start-if-not-running
+	@[ -f $(INFECTION_PHAR) ] || curl -fsSL -o $(INFECTION_PHAR) https://github.com/infection/infection/releases/download/$(INFECTION_VERSION)/infection.phar
+	@echo "$(INFECTION_SHA256)  $(INFECTION_PHAR)" | shasum -a 256 -c - >/dev/null || { rm -f $(INFECTION_PHAR); echo "Infection PHAR checksum mismatch; removed it, run again to download it." >&2; exit 1; }
+	npx wp-env run tests-cli --env-cwd=wp-content/plugins/exelearning ./vendor/bin/phpunit --list-tests >/dev/null
+	npx wp-env run tests-cli --env-cwd=wp-content/plugins/exelearning env WP_TESTS_SKIP_INSTALL=1 php -d memory_limit=1G $(INFECTION_PHAR) --no-interaction --only-covering-test-cases $(ARGS)
 
 # Run tests with code coverage report.
 # IMPORTANT: Requires wp-env started with Xdebug enabled:

@@ -35,6 +35,46 @@ function _manually_load_plugin() {
 
 tests_add_filter( 'muplugins_loaded', '_manually_load_plugin' );
 
+// Tests write uploads to a directory of their own, through WordPress's
+// upload_dir filter (only the filesystem side: URLs are unchanged), emptied
+// when each PHPUnit process starts and removed when it exits. Files a test
+// leaves behind, for example when a mutant makes it fail before its cleanup,
+// never reach the next process, and the test site's uploads are never touched.
+// The suite shares one database, so one PHPUnit process runs at a time; a
+// process killed by a timeout leaves the directory for the next to empty.
+$_exelearning_uploads = sys_get_temp_dir() . '/exelearning-test-uploads';
+
+/**
+ * Deletes a directory tree without the plugin's code, which may be mutated.
+ *
+ * @param string $dir Directory to delete.
+ */
+function _exelearning_delete_test_uploads( $dir ) {
+	if ( ! is_dir( $dir ) ) {
+		return;
+	}
+	$items = new RecursiveIteratorIterator(
+		new RecursiveDirectoryIterator( $dir, FilesystemIterator::SKIP_DOTS ),
+		RecursiveIteratorIterator::CHILD_FIRST
+	);
+	foreach ( $items as $item ) {
+		$item->isDir() && ! $item->isLink() ? rmdir( $item->getPathname() ) : unlink( $item->getPathname() );
+	}
+	rmdir( $dir );
+}
+
+_exelearning_delete_test_uploads( $_exelearning_uploads );
+mkdir( $_exelearning_uploads, 0777, true );
+register_shutdown_function( '_exelearning_delete_test_uploads', $_exelearning_uploads );
+tests_add_filter(
+	'upload_dir',
+	static function ( $dirs ) use ( $_exelearning_uploads ) {
+		$dirs['path']    = $_exelearning_uploads . $dirs['subdir'];
+		$dirs['basedir'] = $_exelearning_uploads;
+		return $dirs;
+	}
+);
+
 // Start up the WP testing environment.
 require $_tests_dir . '/includes/bootstrap.php';
 
